@@ -1,0 +1,196 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZYKRO STORE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090711;color:white;font-family:Arial,sans-serif}
+header{background:#130d20;padding:20px;text-align:center;border-bottom:2px solid #a020f0}
+.logo{font-size:30px;font-weight:bold;color:#c45cff}
+nav{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;padding:15px}
+button{background:#8b22d4;color:white;border:0;padding:11px 15px;border-radius:8px;cursor:pointer;font-weight:bold}
+button:hover{background:#ad46fa}
+.container{max-width:1000px;margin:auto;padding:15px}
+h2{color:#c45cff}
+.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:15px}
+.card{background:#171222;border:1px solid #632c85;border-radius:12px;padding:14px;text-align:center}
+.card img{width:100%;height:115px;object-fit:cover;border-radius:8px}
+.price{color:#ce83ff;font-size:20px;font-weight:bold}
+input,select{width:100%;padding:12px;margin:7px 0;background:#21192c;border:1px solid #7943a0;color:white;border-radius:7px}
+section{margin-bottom:28px}
+.hidden{display:none}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #44304e;padding:12px 0}
+footer{text-align:center;padding:25px;color:#aaa}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">⚡ ZYKRO STORE</div>
+<p>SUA LOJA GAMER OFICIAL</p>
+</header>
+
+<nav>
+<button onclick="show('home')">INÍCIO</button>
+<button onclick="show('cart')">🛒 CARRINHO (<span id="count">0</span>)</button>
+<button onclick="show('admin')">PAINEL ADMIN</button>
+</nav>
+
+<main class="container">
+
+<section id="home">
+<h2>🔥 NOSSOS PRODUTOS</h2>
+<select id="filter" onchange="render()">
+<option value="Todos">Todas as categorias</option>
+<option>Armas</option>
+<option>Carros</option>
+<option>Contas</option>
+<option>Outros</option>
+</select>
+<div class="products" id="products"></div>
+</section>
+
+<section id="cart" class="hidden">
+<h2>🛒 MEU CARRINHO</h2>
+<div id="cartItems"></div>
+<h2 id="total">Total: R$ 0,00</h2>
+<button onclick="checkout()">FINALIZAR PEDIDO</button>
+</section>
+
+<section id="admin" class="hidden">
+<h2>🔐 PAINEL ADMINISTRATIVO</h2>
+<div id="login">
+<input type="password" id="pass" placeholder="Senha administrativa">
+<button onclick="login()">ENTRAR</button>
+</div>
+<div id="manager" class="hidden">
+<h3>Adicionar produto</h3>
+<input id="name" placeholder="Nome do produto">
+<input id="price" type="number" min="0" step="0.01" placeholder="Preço em reais">
+<select id="category">
+<option>Armas</option>
+<option>Carros</option>
+<option>Contas</option>
+<option>Outros</option>
+</select>
+<input id="photo" placeholder="URL da imagem (opcional)">
+<button onclick="addProduct()">ADICIONAR PRODUTO</button>
+<h3>Produtos cadastrados</h3>
+<div id="manageItems"></div>
+<button onclick="logout()">SAIR DO PAINEL</button>
+</div>
+</section>
+
+</main>
+
+<footer>ZYKRO STORE © 2026<br>Todos os direitos reservados.</footer>
+
+<script>
+let products=JSON.parse(localStorage.getItem('zykro_products')||'[]');
+let cart=JSON.parse(localStorage.getItem('zykro_cart')||'[]');
+
+function save(){
+localStorage.setItem('zykro_products',JSON.stringify(products));
+localStorage.setItem('zykro_cart',JSON.stringify(cart));
+}
+function show(id){
+['home','cart','admin'].forEach(x=>document.getElementById(x).classList.add('hidden'));
+document.getElementById(id).classList.remove('hidden');
+if(id==='cart')renderCart();
+if(id==='admin')renderManage();
+}
+function money(n){
+return Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+}
+function render(){
+let f=document.getElementById('filter').value;
+let list=products.filter(p=>f==='Todos'||p.category===f);
+document.getElementById('products').innerHTML=list.length?list.map(p=>`
+<div class="card">
+${p.photo?`<img src="${safe(p.photo)}" alt="">`:''}
+<h3>${safe(p.name)}</h3>
+<p>${safe(p.category)}</p>
+<div class="price">${money(p.price)}</div>
+<button onclick="addCart(${p.id})">ADICIONAR</button>
+</div>`).join(''):'<p>Nenhum produto cadastrado ainda.</p>';
+}
+function safe(s){
+return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function addCart(id){
+let p=products.find(x=>x.id===id);
+if(!p)return;
+cart.push({...p});
+save();
+updateCount();
+alert('Produto adicionado ao carrinho!');
+}
+function updateCount(){
+document.getElementById('count').textContent=cart.length;
+}
+function renderCart(){
+let el=document.getElementById('cartItems');
+el.innerHTML=cart.length?cart.map((p,i)=>`
+<div class="item">
+<span>${safe(p.name)} - ${money(p.price)}</span>
+<button onclick="removeCart(${i})">REMOVER</button>
+</div>`).join(''):'Seu carrinho está vazio.';
+let total=cart.reduce((s,p)=>s+Number(p.price),0);
+document.getElementById('total').textContent='Total: '+money(total);
+}
+function removeCart(i){
+cart.splice(i,1);save();updateCount();renderCart();
+}
+function checkout(){
+if(!cart.length)return alert('Seu carrinho está vazio!');
+let msg='Olá! Quero fazer um pedido na ZYKRO STORE:\n\n'+
+cart.map(p=>p.name+' - '+money(p.price)).join('\n')+
+'\n\nTotal: '+money(cart.reduce((s,p)=>s+Number(p.price),0));
+let phone=prompt('Digite seu WhatsApp com DDD (somente números):');
+if(!phone||!/^\d{10,13}$/.test(phone))return alert('Número inválido.');
+window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank');
+}
+function login(){
+if(document.getElementById('pass').value==='zykro123'){
+document.getElementById('login').classList.add('hidden');
+document.getElementById('manager').classList.remove('hidden');
+renderManage();
+}else alert('Senha incorreta!');
+}
+function logout(){
+document.getElementById('manager').classList.add('hidden');
+document.getElementById('login').classList.remove('hidden');
+document.getElementById('pass').value='';
+}
+function addProduct(){
+let name=document.getElementById('name').value.trim();
+let price=Number(document.getElementById('price').value);
+let category=document.getElementById('category').value;
+let photo=document.getElementById('photo').value.trim();
+if(!name||!Number.isFinite(price)||price<=0)return alert('Preencha nome e preço corretamente.');
+if(photo&&!/^https:\/\//i.test(photo))return alert('Use uma imagem com endereço HTTPS.');
+products.push({id:Date.now(),name,price,category,photo});
+save();render();renderManage();
+document.getElementById('name').value='';
+document.getElementById('price').value='';
+document.getElementById('photo').value='';
+alert('Produto cadastrado!');
+}
+function deleteProduct(id){
+products=products.filter(p=>p.id!==id);
+save();render();renderManage();
+}
+function renderManage(){
+document.getElementById('manageItems').innerHTML=products.map(p=>`
+<div class="item">
+<span>${safe(p.name)} - ${money(p.price)}</span>
+<button onclick="deleteProduct(${p.id})">EXCLUIR</button>
+</div>`).join('')||'Nenhum produto cadastrado.';
+}
+render();
+updateCount();
+</script>
+</body>
+</html>
